@@ -1,6 +1,12 @@
-# Stock news desk
+# Stock News Desk
 
-A free, public web page where anyone can type in the stocks they follow and get, in one place:
+**Live site: [stocknewsupdate.vercel.app](https://stocknewsupdate.vercel.app)**
+
+A free, public web page where anyone can type in the stocks they follow and get prices, news, earnings dates, analyst ratings, ratios and simple valuation models in one place. There are no accounts and nothing to install.
+
+![The Watchlist tab with Apple, Microsoft and Coca-Cola](docs/screenshots/watchlist.png)
+
+## What it shows
 
 - **Watchlist**: price, day change, where the price sits in its 52-week range, market cap, and a globe that pins where each company is based
 - **Today**: the major index funds and general market news
@@ -11,6 +17,19 @@ A free, public web page where anyone can type in the stocks they follow and get,
 - **Value**: three textbook valuation models (discounted cash flow, dividend discount, comparables) with assumptions you can change
 
 There are no accounts. Your list of tickers is saved in your own browser, and the Share button makes a link that opens the same list on another device.
+
+## Screenshots
+
+| Coming up | Analysts | Value |
+|---|---|---|
+| ![Earnings dates and estimated dividends](docs/screenshots/coming-up.png) | ![Analyst buy, hold and sell counts](docs/screenshots/analysts.png) | ![Discounted cash flow, dividend and comparables models](docs/screenshots/value.png) |
+
+## Built with
+
+- **Front end:** one static `index.html` with plain HTML, CSS and JavaScript (no framework, no build step). The globe is drawn on a `<canvas>`.
+- **Back end:** two Vercel serverless functions in Node.js that proxy and cache the data sources.
+- **Data:** [Finnhub](https://finnhub.io) free API for quotes, news, ratings, ratios and earnings; Yahoo Finance chart data, with Stooq as a backup, for price and dividend history.
+- **Hosting:** [Vercel](https://vercel.com), which redeploys on every push to `main`.
 
 ## How it works
 

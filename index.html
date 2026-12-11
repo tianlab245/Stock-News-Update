@@ -36,7 +36,7 @@ body.tabbed [data-tab]:not(.on){display:none}
 /* panels */
 .panel{background:var(--panel);border:1px solid var(--rule);border-radius:6px;padding:18px 20px}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));gap:18px}
-.hero{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:24px;align-items:start}
+.hero{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:24px;align-items:center}
 @media(max-width:900px){.hero{grid-template-columns:minmax(0,1fr)}}
 /* watchlist form */
 form.add{display:flex;gap:8px;margin:14px 0 10px;max-width:520px}
@@ -433,9 +433,11 @@ async function renderValue() {
     const others = (Array.isArray(peers) ? peers : []).filter(x => x !== s && SYM.test(x)).slice(0, 6);
     if (eps && others.length) {
       const pm = await Promise.all(others.map(o => api('metric', o)));
-      const pes = pm.map(x => m((x && x.metric) || {}, 'peTTM', 'peBasicExclExtraTTM')).filter(v => v && v > 0 && v < 200);
+      const used = [], pes = [];
+      pm.forEach((x, i) => { const v = m((x && x.metric) || {}, 'peTTM', 'peBasicExclExtraTTM'); if (v && v > 0 && v < 200) { used.push(others[i]); pes.push(v); } });
+      const skipped = others.filter(o => !used.includes(o));
       const med = median(pes);
-      if (med) { comp = med * eps; notes.push(`Comparables: median P/E of ${pes.length} similar companies (${others.join(', ')}) is ${med.toFixed(1)}x, times earnings of $${eps.toFixed(2)} a share.`); }
+      if (med) { comp = med * eps; notes.push(`Comparables: median P/E of ${pes.length} similar ${pes.length === 1 ? 'company' : 'companies'} (${used.join(', ')}) is ${med.toFixed(1)}x, times earnings of $${eps.toFixed(2)} a share.${skipped.length ? ` Left out for no usable P/E: ${skipped.join(', ')}.` : ''}`); }
     }
     if (comp == null) notes.push('Comparables: skipped, because earnings are negative or peers had no P/E.');
     const box = (v, t) => `<div><b>${v == null ? '–' : money(v)}</b><span>${t}${v == null ? '' : ` <span class="${cls(v / price * 100 - 100)}">${pct(v / price * 100 - 100, 0)}</span>`}</span></div>`;
