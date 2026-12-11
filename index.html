@@ -1,0 +1,530 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stock news desk</title>
+<meta name="description" content="Type in any US stocks and get their news, earnings dates, dividends, analyst ratings, finance ratios and simple valuations in one place.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0b0e13;--ink:#e5e8ee;--mute:#8b94a5;--rule:#222a35;--panel:#11161d;--panel2:#161c25;--acc:#5b9cf5;--up:#22c37a;--dn:#f0605a;--earn:#e3a33b}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+html{scroll-padding-top:64px}
+body{background:var(--bg);color:var(--ink);font:15px/1.55 Geist,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+a{color:var(--acc)}
+.mono,.num{font-family:"Geist Mono",ui-monospace,SFMono-Regular,Menlo,monospace;font-variant-numeric:tabular-nums}
+.wrap{max-width:1240px;margin:0 auto;padding:0 max(4vw,16px)}
+h1{font-size:clamp(26px,3vw,34px);font-weight:600;letter-spacing:-.01em;line-height:1.15;margin:0 0 8px}
+h2{font-size:clamp(21px,2.2vw,26px);font-weight:600;letter-spacing:-.01em;margin:0 0 6px}
+h3{font-size:17px;font-weight:600;margin:0 0 4px}
+.kick{color:var(--mute);text-transform:uppercase;letter-spacing:.08em;font-size:12px;font-weight:600;margin:0 0 10px}
+.sub{color:var(--mute);margin:0 0 18px;max-width:75ch}
+.up{color:var(--up)}.dn{color:var(--dn)}.mu{color:var(--mute)}
+/* nav */
+.nav{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--rule)}
+.nav .wrap{display:flex;flex-wrap:wrap;gap:4px 24px;align-items:center;padding-block:10px}
+.wm{font-weight:600;margin-right:auto;white-space:nowrap}
+.wm i{display:inline-block;width:8px;height:8px;background:var(--acc);margin-right:8px;vertical-align:1px}
+.links{display:flex;gap:4px 18px;overflow-x:auto;scrollbar-width:none;max-width:100%}
+.links a{color:var(--mute);text-decoration:none;font-size:14px;white-space:nowrap;padding:8px 0;border-bottom:2px solid transparent}
+.links a:hover,.links a:focus-visible{color:var(--ink);outline:none}
+.links a[aria-current=page]{color:var(--ink);border-bottom-color:var(--acc)}
+section{padding:clamp(22px,3vw,40px) 0}
+body.tabbed [data-tab]:not(.on){display:none}
+/* panels */
+.panel{background:var(--panel);border:1px solid var(--rule);border-radius:6px;padding:18px 20px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));gap:18px}
+.hero{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:24px;align-items:start}
+@media(max-width:900px){.hero{grid-template-columns:minmax(0,1fr)}}
+/* watchlist form */
+form.add{display:flex;gap:8px;margin:14px 0 10px;max-width:520px}
+form.add input{flex:1;background:var(--panel2);border:1px solid var(--rule);color:var(--ink);border-radius:4px;padding:10px 12px;font:inherit;text-transform:uppercase}
+form.add input::placeholder{text-transform:none;color:var(--mute)}
+button{background:var(--acc);color:#0b0e13;border:0;border-radius:4px;padding:10px 16px;font:600 14px Geist,system-ui,sans-serif;cursor:pointer}
+button.ghost{background:transparent;color:var(--mute);border:1px solid var(--rule);padding:6px 10px;font-weight:500}
+button:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 6px}
+.chip{display:inline-flex;align-items:center;gap:6px;background:var(--panel2);border:1px solid var(--rule);border-radius:4px;padding:4px 4px 4px 10px;font:500 13px "Geist Mono",ui-monospace,monospace}
+.chip button{background:none;color:var(--mute);padding:2px 6px;font-size:14px;line-height:1}
+.chip button:hover{color:var(--dn)}
+.hint{font-size:13px;color:var(--mute);margin:6px 0 0}
+.msg{border:1px solid var(--rule);border-left:3px solid var(--earn);background:var(--panel);padding:12px 14px;margin:0 0 16px;border-radius:4px}
+.msg.err{border-left-color:var(--dn)}
+/* tables */
+.tw{overflow-x:auto}
+table.t{width:100%;border-collapse:collapse;font-size:14px}
+.t th,.t td{padding:9px 8px;border-bottom:1px solid var(--rule);text-align:right;white-space:nowrap}
+.t th{color:var(--mute);font-weight:500;font-size:12px;text-transform:uppercase;letter-spacing:.04em}
+.t th:first-child,.t td:first-child{text-align:left}
+.t td{font-family:"Geist Mono",ui-monospace,monospace}
+.t td.nm{font-family:Geist,system-ui,sans-serif;white-space:normal;min-width:10em}
+.t td.nm small{display:block;color:var(--mute);font-size:12px}
+.rng{display:inline-block;width:90px;height:4px;background:var(--rule);position:relative;vertical-align:middle;border-radius:2px}
+.rng i{position:absolute;top:-3px;width:2px;height:10px;background:var(--ink)}
+/* globe */
+.globe{position:relative;aspect-ratio:1/1;width:100%;max-width:460px;margin:0 auto;touch-action:pan-y;cursor:grab}
+.globe canvas{position:absolute;inset:0;width:100%;height:100%}
+.glegend{text-align:center;font-size:13px;color:var(--mute);margin-top:4px}
+/* lists */
+.news{list-style:none;margin:0;padding:0}
+.news li{padding:11px 0;border-bottom:1px solid var(--rule)}
+.news li:last-child{border-bottom:0}
+.news a{color:var(--ink);text-decoration:none;font-weight:500}
+.news a:hover{color:var(--acc);text-decoration:underline}
+.news .m{display:block;font-size:12px;color:var(--mute);margin-top:2px}
+.news p{margin:4px 0 0;font-size:14px;color:var(--mute)}
+.card h3 .tk{font:500 13px "Geist Mono",ui-monospace,monospace;color:var(--mute);margin-left:6px}
+.qline{font-family:"Geist Mono",ui-monospace,monospace;font-size:14px;margin:0 0 8px}
+.ev{display:grid;grid-template-columns:7.5em 4.5em minmax(0,1fr);gap:4px 12px;padding:10px 0;border-bottom:1px solid var(--rule);align-items:baseline}
+.ev .d{font-family:"Geist Mono",ui-monospace,monospace;font-size:14px}
+.tag{font:600 11px Geist,system-ui,sans-serif;text-transform:uppercase;letter-spacing:.05em;padding:2px 6px;border-radius:3px;text-align:center}
+.tag.e{background:rgba(227,163,59,.15);color:var(--earn)}.tag.v{background:rgba(34,195,122,.13);color:var(--up)}
+/* analysts */
+.recbar{display:flex;height:10px;border-radius:2px;overflow:hidden;margin:8px 0 6px;background:var(--rule)}
+.recbar i{display:block;height:100%}
+.reckey{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px;color:var(--mute)}
+.reckey i{display:inline-block;width:8px;height:8px;margin-right:5px}
+.big{font:500 22px "Geist Mono",ui-monospace,monospace}
+/* ratios */
+.rt{width:100%;border-collapse:collapse;font-size:14px}
+.rt td{padding:8px 0;border-top:1px solid var(--rule);vertical-align:top}
+.rt td.v{text-align:right;font-family:"Geist Mono",ui-monospace,monospace;white-space:nowrap;padding-left:12px}
+.rt small{display:block;color:var(--mute);font-size:12px}
+/* value */
+.assume{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:end;margin:0 0 18px}
+.assume label{display:grid;gap:4px;font-size:12px;color:var(--mute)}
+.assume input{width:6.5em;background:var(--panel2);border:1px solid var(--rule);color:var(--ink);border-radius:4px;padding:7px 8px;font:14px "Geist Mono",ui-monospace,monospace}
+.vals{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px;margin:10px 0}
+.vals div{background:var(--panel2);border:1px solid var(--rule);border-radius:4px;padding:8px 10px}
+.vals b{display:block;font:500 19px "Geist Mono",ui-monospace,monospace}
+.vals span{font-size:12px;color:var(--mute)}
+.vals .px{border-color:var(--acc)}
+.steps{font-size:13px;color:var(--mute);margin:6px 0 0;padding-left:18px}
+.skel{color:var(--mute);font-size:14px}
+footer{border-top:1px solid var(--rule);padding:24px 0 40px;color:var(--mute);font-size:13px}
+footer h3{color:var(--ink)}
+.pager{display:flex;justify-content:flex-end;padding-bottom:8px}
+@media(prefers-reduced-motion:reduce){.globe{cursor:default}}
+</style>
+</head>
+<body>
+<nav class="nav" aria-label="Sections"><div class="wrap"><span class="wm"><i></i>Stock news desk</span><div class="links" id="tabs"><a href="#watchlist">Watchlist</a><a href="#today">Today</a><a href="#calendar">Coming up</a><a href="#news">News</a><a href="#analysts">Analysts</a><a href="#ratios">Ratios</a><a href="#value">Value</a></div></div></nav>
+
+<main>
+<section id="watchlist" data-tab="watchlist"><div class="wrap">
+  <div id="banner"></div>
+  <div class="hero">
+    <div>
+      <p class="kick">Watchlist</p>
+      <h1>News, dates and ratings for the stocks you follow</h1>
+      <p class="sub">Type in US tickers. Your list stays in this browser; no account needed.</p>
+      <form class="add" id="addf" autocomplete="off"><label for="tin" class="mu" style="position:absolute;left:-9999px">Add tickers</label><input id="tin" placeholder="Add tickers, e.g. NVDA, JPM" maxlength="80"><button type="submit">Add</button></form>
+      <div class="chips" id="chips"></div>
+      <p class="hint">Up to 12 tickers. <a href="#" id="share">Copy a link to this list</a> <span id="shared" class="mu"></span></p>
+    </div>
+    <div><div class="globe" id="globe" role="img" aria-label="Spinning globe with a pin for each company's home country"><canvas id="gcv"></canvas></div><p class="glegend" id="glegend">Pins show where each company is based.</p></div>
+  </div>
+  <div class="panel" style="margin-top:22px"><div class="tw"><table class="t" id="wtab"></table></div></div>
+</div></section>
+
+<section id="today" data-tab="today"><div class="wrap">
+  <p class="kick">Today</p>
+  <h2>The market</h2>
+  <p class="sub">Major index funds and the stories moving the whole market.</p>
+  <div class="panel"><div class="tw"><table class="t" id="idx"></table></div></div>
+  <h3 style="margin:26px 0 6px">Market news</h3>
+  <ul class="news" id="mnews"></ul>
+</div></section>
+
+<section id="calendar" data-tab="calendar"><div class="wrap">
+  <p class="kick">Coming up</p>
+  <h2>Earnings and dividends</h2>
+  <p class="sub">Scheduled earnings for the next four months, and the next dividend estimated from each stock's own payment pattern. Estimates are marked.</p>
+  <div id="evs" class="panel"></div>
+</div></section>
+
+<section id="news" data-tab="news"><div class="wrap">
+  <p class="kick">News</p>
+  <h2>Company news, last 7 days</h2>
+  <p class="sub">The latest headlines for each stock, newest first. Each links to the original story.</p>
+  <div class="grid" id="cnews"></div>
+</div></section>
+
+<section id="analysts" data-tab="analysts"><div class="wrap">
+  <p class="kick">Analysts</p>
+  <h2>What Wall Street analysts say</h2>
+  <p class="sub">How many analysts rate each stock a buy, hold or sell this month. This summarizes other people's views and is not advice.</p>
+  <div class="grid" id="recs"></div>
+</div></section>
+
+<section id="ratios" data-tab="ratios"><div class="wrap">
+  <p class="kick">Ratios</p>
+  <h2>The numbers behind each company</h2>
+  <p class="sub">Common finance ratios, with what each one means. TTM means the last twelve months.</p>
+  <div class="grid" id="rats"></div>
+</div></section>
+
+<section id="value" data-tab="value"><div class="wrap">
+  <p class="kick">Value</p>
+  <h2>Estimated value vs market price</h2>
+  <p class="sub">Three textbook ways to estimate what a share is worth: discounted cash flow, the dividend discount model, and comparing with similar companies. Change the assumptions to see how much the answer moves. These are learning estimates, not advice.</p>
+  <div class="assume" id="assume">
+    <label>Risk-free rate %<input type="number" step="0.1" id="a_rf" value="4.3"></label>
+    <label>Market premium %<input type="number" step="0.1" id="a_mp" value="5.5"></label>
+    <label>Growth cap %<input type="number" step="0.5" id="a_gc" value="15"></label>
+    <label>Long-run growth %<input type="number" step="0.1" id="a_tg" value="2.5"></label>
+    <label>Years of growth<input type="number" step="1" min="1" max="15" id="a_yr" value="5"></label>
+  </div>
+  <div class="grid" id="vals"></div>
+</div></section>
+
+<div class="wrap pager" id="pager"></div>
+</main>
+
+<footer><div class="wrap">
+  <h3>How this works</h3>
+  <p>A single static page plus two small serverless functions. The functions hold the data key, ask <a href="https://finnhub.io">Finnhub</a> for quotes, news, ratings and ratios, and read price history and dividends from Yahoo Finance. Answers are cached at the edge, so many visitors share one request. Everything else, including the valuations, is worked out in your browser. No AI runs when you use it.</p>
+  <p>Data can be delayed or incomplete. Nothing here is investment advice.</p>
+</div></footer>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const okUrl = u => /^https?:\/\//i.test(String(u || '')) ? esc(u) : '#';
+const num = v => (typeof v === 'number' && isFinite(v)) ? v : null;
+const f2 = v => num(v) == null ? '–' : v.toFixed(2);
+const pct = (v, d = 1) => num(v) == null ? '–' : (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v).toFixed(d) + '%';
+const cls = v => num(v) == null ? '' : v > 0 ? 'up' : v < 0 ? 'dn' : '';
+const money = v => num(v) == null ? '–' : '$' + v.toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+const cap = m => num(m) == null ? '–' : m >= 1e6 ? '$' + (m / 1e6).toFixed(2) + 'T' : m >= 1e3 ? '$' + (m / 1e3).toFixed(1) + 'B' : '$' + m.toFixed(0) + 'M';
+const ago = t => { const s = Date.now() / 1000 - t; return s < 3600 ? Math.max(1, Math.round(s / 60)) + ' min ago' : s < 86400 ? Math.round(s / 3600) + ' h ago' : Math.round(s / 86400) + ' d ago'; };
+const fdate = d => new Date(d + 'T12:00:00Z').toLocaleDateString('en-US', {weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC'});
+const SYM = /^[A-Z0-9][A-Z0-9.\-]{0,11}$/;
+const MAX = 12, DEFAULT = ['AAPL', 'MSFT', 'KO'];
+
+/* ---------- watchlist state ---------- */
+function loadList() {
+  const q = new URLSearchParams(location.search).get('t');
+  let list = q ? q.split(',') : null;
+  if (!list) { try { list = JSON.parse(localStorage.getItem('snd.tickers') || 'null'); } catch (_) { list = null; } }
+  if (!Array.isArray(list) || !list.length) list = DEFAULT;
+  return [...new Set(list.map(s => String(s).trim().toUpperCase()).filter(s => SYM.test(s)))].slice(0, MAX);
+}
+let tickers = loadList();
+const save = () => { try { localStorage.setItem('snd.tickers', JSON.stringify(tickers)); } catch (_) {} };
+
+/* ---------- data: one queue, shared cache ---------- */
+const cache = new Map();
+let active = 0; const waiting = [];
+const slot = () => new Promise(r => { if (active < 4) { active++; r(); } else waiting.push(r); });
+const free = () => { const n = waiting.shift(); if (n) n(); else active--; };
+let problem = null;
+async function getJSON(url, tries = 3) {
+  await slot();
+  try {
+    for (let i = 0; i < tries; i++) {
+      let r;
+      try { r = await fetch(url); } catch (e) { problem = problem || 'offline'; throw e; }
+      if (r.status === 429) { await new Promise(z => setTimeout(z, (+r.headers.get('Retry-After') || 3) * 1000 + i * 1500)); continue; }
+      const j = await r.json().catch(() => null);
+      if (!r.ok) { if (r.status === 500 && j && /FINNHUB_KEY/.test(j.error || '')) problem = 'nokey'; throw new Error((j && j.error) || r.status); }
+      return j;
+    }
+    throw new Error('busy');
+  } finally { free(); }
+}
+function api(fn, symbol = '') {
+  const k = fn + ':' + symbol;
+  if (!cache.has(k)) {
+    const p = getJSON(`/api/finnhub?fn=${fn}&symbol=${encodeURIComponent(symbol)}`).catch(() => null);
+    cache.set(k, p);
+    p.then(v => { if (v == null) cache.delete(k); showProblem(); });
+  }
+  return cache.get(k);
+}
+function hist(symbol) {
+  const k = 'hist:' + symbol;
+  if (!cache.has(k)) cache.set(k, getJSON(`/api/history?symbol=${encodeURIComponent(symbol)}`, 2).catch(() => null));
+  return cache.get(k);
+}
+function showProblem() {
+  if (!problem || $('banner').dataset.on) return;
+  $('banner').dataset.on = 1;
+  $('banner').innerHTML = problem === 'nokey'
+    ? '<div class="msg err">This copy of the site is not connected to market data yet. The server needs a FINNHUB_KEY setting.</div>'
+    : '<div class="msg err">Market data could not be loaded. The page needs its server functions, so it will not work when opened as a plain file.</div>';
+}
+const m = (o, ...ks) => { for (const k of ks) { const v = o && o[k]; if (num(v) != null) return v; } return null; };
+
+/* ---------- watchlist tab ---------- */
+function renderChips() {
+  $('chips').innerHTML = tickers.map(t => `<span class="chip">${esc(t)}<button type="button" data-rm="${esc(t)}" aria-label="Remove ${esc(t)}">&times;</button></span>`).join('');
+}
+$('addf').addEventListener('submit', e => {
+  e.preventDefault();
+  const add = $('tin').value.toUpperCase().split(/[\s,;]+/).filter(s => SYM.test(s));
+  if (!add.length) return;
+  tickers = [...new Set([...tickers, ...add])].slice(0, MAX);
+  $('tin').value = ''; changed();
+});
+$('chips').addEventListener('click', e => { const t = e.target.closest('[data-rm]'); if (!t) return; tickers = tickers.filter(x => x !== t.dataset.rm); changed(); });
+$('share').addEventListener('click', async e => {
+  e.preventDefault();
+  const url = location.origin + location.pathname + '?t=' + tickers.join(',');
+  try { await navigator.clipboard.writeText(url); $('shared').textContent = 'Copied.'; } catch (_) { $('shared').textContent = url; }
+});
+function changed() { save(); renderChips(); rendered.clear(); history.replaceState(null, '', location.pathname + location.hash); show(false); }
+
+async function renderWatch() {
+  const t = $('wtab');
+  t.innerHTML = '<tr><th>Stock</th><th>Price</th><th>Day</th><th>52-week range</th><th>Market cap</th><th>Industry</th></tr>' +
+    tickers.map(s => `<tr id="w-${esc(s)}"><td class="nm">${esc(s)}<small>Loading…</small></td><td></td><td></td><td></td><td></td><td></td></tr>`).join('');
+  pins.length = 0;
+  await Promise.all(tickers.map(async s => {
+    const [q, p, mt] = await Promise.all([api('quote', s), api('profile', s), api('metric', s)]);
+    const row = document.getElementById('w-' + s); if (!row) return;
+    const met = (mt && mt.metric) || {};
+    const hi = m(met, '52WeekHigh'), lo = m(met, '52WeekLow'), c = q && num(q.c);
+    const pos = hi != null && lo != null && c != null && hi > lo ? Math.max(0, Math.min(1, (c - lo) / (hi - lo))) : null;
+    const name = (p && p.name) || (q && q.c ? '' : 'Not found');
+    row.innerHTML = `<td class="nm">${esc(s)}<small>${esc(name || ' ')}</small></td><td>${c ? money(c) : '–'}</td><td class="${cls(q && q.dp)}">${pct(q && q.dp, 2)}</td>` +
+      `<td>${pos == null ? '–' : `<span class="mu">${f2(lo)}</span> <span class="rng" title="Where today's price sits in the 52-week range"><i style="left:${(pos * 100).toFixed(0)}%"></i></span> <span class="mu">${f2(hi)}</span>`}</td>` +
+      `<td>${cap(p && p.marketCapitalization)}</td><td class="nm">${esc((p && p.finnhubIndustry) || (c ? 'Fund or other' : '–'))}</td>`;
+    const cc = p && p.country && CENTER[p.country];
+    if (cc) pins.push({lat: cc[0], lon: cc[1], t: s});
+  }));
+  const where = [...new Set(pins.map(x => x.lat + ',' + x.lon))].length;
+  $('glegend').textContent = pins.length ? `${pins.length} of ${tickers.length} companies placed, in ${where} ${where === 1 ? 'country' : 'countries'}. Funds have no single home, so they get no pin.` : 'Pins show where each company is based.';
+}
+
+/* ---------- today ---------- */
+const INDEX = [['SPY', 'S&P 500'], ['QQQ', 'Nasdaq 100'], ['DIA', 'Dow Jones'], ['IWM', 'Russell 2000 small caps']];
+async function renderToday() {
+  $('idx').innerHTML = '<tr><th>Index fund</th><th>Price</th><th>Day</th></tr>' + INDEX.map(([s, n]) => `<tr id="i-${s}"><td class="nm">${n}<small>${s}</small></td><td></td><td></td></tr>`).join('');
+  INDEX.forEach(async ([s, n]) => { const q = await api('quote', s); const r = $('i-' + s); if (r && q) r.innerHTML = `<td class="nm">${n}<small>${s}</small></td><td>${money(q.c)}</td><td class="${cls(q.dp)}">${pct(q.dp, 2)}</td>`; });
+  $('mnews').innerHTML = '<li class="skel">Loading…</li>';
+  const n = await api('market');
+  $('mnews').innerHTML = Array.isArray(n) && n.length ? n.slice(0, 15).map(newsItem).join('') : '<li class="skel">No market news came back.</li>';
+}
+const newsItem = x => `<li><a href="${okUrl(x.url)}" target="_blank" rel="noopener">${esc(x.headline)}</a><span class="m">${esc(x.source)} · ${x.datetime ? ago(x.datetime) : ''}</span>${x.summary ? `<p>${esc(String(x.summary).slice(0, 220))}${String(x.summary).length > 220 ? '…' : ''}</p>` : ''}</li>`;
+
+/* ---------- coming up ---------- */
+async function renderCal() {
+  $('evs').innerHTML = '<p class="skel">Loading…</p>';
+  const today = new Date().toISOString().slice(0, 10), out = [], noDiv = [];
+  await Promise.all(tickers.map(async s => {
+    const [e, h] = await Promise.all([api('earnings', s), hist(s)]);
+    for (const x of ((e && e.earningsCalendar) || [])) if (x.date >= today) out.push({d: x.date, s, k: 'e', t: `Earnings${x.hour === 'bmo' ? ', before the open' : x.hour === 'amc' ? ', after the close' : ''}${num(x.epsEstimate) != null ? `. Analysts expect EPS of $${x.epsEstimate.toFixed(2)}` : ''}`});
+    const dv = (h && h.dividends) || [];
+    if (dv.length >= 2) {
+      const gaps = dv.slice(1).map((x, i) => (Date.parse(x.date) - Date.parse(dv[i].date)) / 864e5).sort((a, b) => a - b);
+      const gap = gaps[Math.floor(gaps.length / 2)], lastD = dv[dv.length - 1];
+      let next = Date.parse(lastD.date) + gap * 864e5; while (next < Date.parse(today)) next += gap * 864e5;
+      const nd = new Date(next).toISOString().slice(0, 10), per = Math.round(365 / gap);
+      out.push({d: nd, s, k: 'v', est: true, t: `Next ex-dividend date, estimated from the last ${dv.length} payments. Last paid $${lastD.amount.toFixed(4).replace(/0{1,2}$/, '')} on ${fdate(lastD.date)}, about ${per} times a year`});
+    } else noDiv.push(s);
+  }));
+  out.sort((a, b) => a.d.localeCompare(b.d));
+  $('evs').innerHTML = (out.length ? out.map(x => `<div class="ev"><span class="d">${fdate(x.d)}${x.est ? ' <span class="mu">est.</span>' : ''}</span><span class="tag ${x.k}">${x.k === 'e' ? 'Earnings' : 'Dividend'}</span><span><b class="mono">${esc(x.s)}</b> · ${esc(x.t)}</span></div>`).join('') : '<p class="skel">Nothing scheduled in the next four months.</p>') +
+    (noDiv.length ? `<p class="hint">No regular dividend found for ${noDiv.map(esc).join(', ')}.</p>` : '');
+}
+
+/* ---------- news ---------- */
+async function renderNews() {
+  $('cnews').innerHTML = tickers.map(s => `<div class="panel card" id="n-${esc(s)}"><h3>${esc(s)}</h3><p class="skel">Loading…</p></div>`).join('');
+  await Promise.all(tickers.map(async s => {
+    const [n, q, p] = await Promise.all([api('news', s), api('quote', s), api('profile', s)]);
+    const el = $('n-' + s); if (!el) return;
+    const items = Array.isArray(n) ? n.filter((x, i, a) => x.headline && a.findIndex(y => y.headline === x.headline) === i).sort((a, b) => b.datetime - a.datetime).slice(0, 6) : [];
+    el.innerHTML = `<h3>${esc((p && p.name) || s)}<span class="tk">${esc(s)}</span></h3><p class="qline">${q && q.c ? money(q.c) : '–'} <span class="${cls(q && q.dp)}">${pct(q && q.dp, 2)}</span></p>` +
+      (items.length ? `<ul class="news">${items.map(newsItem).join('')}</ul>` : '<p class="skel">No company news in the last 7 days. Funds usually have none.</p>');
+  }));
+}
+
+/* ---------- analysts ---------- */
+const RC = [['strongBuy', 'Strong buy', '#22c37a'], ['buy', 'Buy', '#5fae8a'], ['hold', 'Hold', '#8b94a5'], ['sell', 'Sell', '#c9746d'], ['strongSell', 'Strong sell', '#f0605a']];
+async function renderRecs() {
+  $('recs').innerHTML = tickers.map(s => `<div class="panel card" id="r-${esc(s)}"><h3>${esc(s)}</h3><p class="skel">Loading…</p></div>`).join('');
+  await Promise.all(tickers.map(async s => {
+    const [r, p] = await Promise.all([api('rec', s), api('profile', s)]);
+    const el = $('r-' + s); if (!el) return;
+    const head = `<h3>${esc((p && p.name) || s)}<span class="tk">${esc(s)}</span></h3>`;
+    const L = Array.isArray(r) ? r : [];
+    if (!L.length) { el.innerHTML = head + '<p class="skel">No analyst ratings. Funds and small companies often have none.</p>'; return; }
+    const x = L[0], n = RC.reduce((a, [k]) => a + (x[k] || 0), 0) || 1;
+    const score = (5 * x.strongBuy + 4 * x.buy + 3 * x.hold + 2 * x.sell + x.strongSell) / n;
+    const word = score >= 4.2 ? 'Most analysts say buy' : score >= 3.5 ? 'Leaning buy' : score >= 2.8 ? 'Mostly hold' : 'Leaning sell';
+    const prev = L[3] || L[L.length - 1];
+    const pn = RC.reduce((a, [k]) => a + (prev[k] || 0), 0) || 1;
+    const buyNow = (x.strongBuy + x.buy) / n * 100, buyThen = (prev.strongBuy + prev.buy) / pn * 100;
+    el.innerHTML = head + `<p><span class="big">${esc(word)}</span></p><p class="mu" style="margin:2px 0 0;font-size:14px">${n} analysts, ${esc(String(x.period).slice(0, 7))}. Average score ${score.toFixed(1)} of 5, where 5 is strong buy.</p>` +
+      `<div class="recbar">${RC.map(([k, , c]) => x[k] ? `<i style="width:${x[k] / n * 100}%;background:${c}" title="${x[k]}"></i>` : '').join('')}</div>` +
+      `<div class="reckey">${RC.map(([k, t, c]) => `<span><i style="background:${c}"></i>${t} ${x[k] || 0}</span>`).join('')}</div>` +
+      (prev !== x ? `<p class="hint">Share saying buy: ${buyNow.toFixed(0)}% now vs ${buyThen.toFixed(0)}% in ${esc(String(prev.period).slice(0, 7))}.</p>` : '');
+  }));
+}
+
+/* ---------- ratios ---------- */
+const RATIOS = [
+  ['P/E (TTM)', ['peTTM', 'peBasicExclExtraTTM', 'peExclExtraTTM'], 'x', 'Price divided by a year of earnings. Higher means investors pay more for each dollar of profit.'],
+  ['P/S (TTM)', ['psTTM'], 'x', 'Price divided by sales. Useful when profits are small or negative.'],
+  ['P/B', ['pbQuarterly', 'pbAnnual'], 'x', 'Price compared with the accounting value of what the company owns.'],
+  ['EV/EBITDA', ['evEbitdaTTM', 'currentEv/ebitdaTTM'], 'x', 'Whole-company value, debt included, against operating cash profit.'],
+  ['Revenue growth (yoy)', ['revenueGrowthTTMYoy', 'revenueGrowthQuarterlyYoy'], '%', 'How much sales grew compared with a year ago.'],
+  ['EPS growth (yoy)', ['epsGrowthTTMYoy', 'epsGrowthQuarterlyYoy'], '%', 'How much profit per share grew compared with a year ago.'],
+  ['Gross margin', ['grossMarginTTM', 'grossMarginAnnual'], '%', 'Share of each sales dollar left after the direct cost of what was sold.'],
+  ['Operating margin', ['operatingMarginTTM', 'operatingMarginAnnual'], '%', 'Share of sales left after running the business, before interest and tax.'],
+  ['Net margin', ['netProfitMarginTTM', 'netProfitMarginAnnual'], '%', 'Share of sales that ends up as profit.'],
+  ['Return on equity', ['roeTTM', 'roeRfy'], '%', 'Profit made on the shareholders’ money in the business.'],
+  ['Current ratio', ['currentRatioQuarterly', 'currentRatioAnnual'], 'x', 'Short-term assets over short-term bills. Above 1 means it can cover them.'],
+  ['Debt to equity', ['totalDebt/totalEquityQuarterly', 'totalDebt/totalEquityAnnual'], 'x', 'How much the company borrows compared with what shareholders own.'],
+  ['Dividend yield', ['currentDividendYieldTTM', 'dividendYieldIndicatedAnnual'], '%', 'A year of dividends as a share of today’s price.'],
+  ['Payout ratio', ['payoutRatioTTM', 'payoutRatioAnnual'], '%', 'Share of profit paid out as dividends.'],
+  ['Beta', ['beta'], '', 'How much the stock tends to move when the market moves. 1 moves with it.'],
+];
+async function renderRatios() {
+  $('rats').innerHTML = tickers.map(s => `<div class="panel card" id="x-${esc(s)}"><h3>${esc(s)}</h3><p class="skel">Loading…</p></div>`).join('');
+  await Promise.all(tickers.map(async s => {
+    const [mt, p] = await Promise.all([api('metric', s), api('profile', s)]);
+    const el = $('x-' + s); if (!el) return;
+    const met = (mt && mt.metric) || {};
+    const rows = RATIOS.map(([n, ks, u, why]) => { const v = m(met, ...ks); return v == null ? '' : `<tr><td>${n}<small>${why}</small></td><td class="v">${u === '%' ? v.toFixed(1) + '%' : u === 'x' ? v.toFixed(1) + 'x' : v.toFixed(2)}</td></tr>`; }).join('');
+    el.innerHTML = `<h3>${esc((p && p.name) || s)}<span class="tk">${esc(s)}</span></h3>` + (rows ? `<table class="rt">${rows}</table>` : '<p class="skel">No ratio data for this ticker.</p>');
+  }));
+}
+
+/* ---------- value ---------- */
+const A = () => ({rf: +$('a_rf').value / 100, mp: +$('a_mp').value / 100, gc: +$('a_gc').value / 100, tg: +$('a_tg').value / 100, yr: Math.max(1, Math.min(15, Math.round(+$('a_yr').value || 5)))});
+const median = a => { const b = a.filter(x => num(x) != null).sort((x, y) => x - y); return b.length ? (b.length % 2 ? b[(b.length - 1) / 2] : (b[b.length / 2 - 1] + b[b.length / 2]) / 2) : null; };
+async function renderValue() {
+  $('vals').innerHTML = tickers.map(s => `<div class="panel card" id="v-${esc(s)}"><h3>${esc(s)}</h3><p class="skel">Loading…</p></div>`).join('');
+  const a = A();
+  await Promise.all(tickers.map(async s => {
+    const [q, mt, p, peers] = await Promise.all([api('quote', s), api('metric', s), api('profile', s), api('peers', s)]);
+    const el = $('v-' + s); if (!el) return;
+    const met = (mt && mt.metric) || {}, price = q && num(q.c);
+    const head = `<h3>${esc((p && p.name) || s)}<span class="tk">${esc(s)}</span></h3>`;
+    if (!price) { el.innerHTML = head + '<p class="skel">No price for this ticker.</p>'; return; }
+    const beta = Math.max(0.5, Math.min(2, m(met, 'beta') ?? 1));
+    const r = a.rf + beta * a.mp;
+    const notes = [`Discount rate ${(r * 100).toFixed(1)}% = risk-free ${(a.rf * 100).toFixed(1)}% + beta ${beta.toFixed(2)} × premium ${(a.mp * 100).toFixed(1)}%.`];
+    // DCF on free cash flow per share
+    let dcf = null; const pfcf = m(met, 'pfcfShareTTM', 'pfcfShareAnnual');
+    const fcf = pfcf && pfcf > 0 ? price / pfcf : null;
+    const g0 = m(met, 'revenueGrowth5Y', 'epsGrowth5Y', 'revenueGrowthTTMYoy');
+    if (fcf && r > a.tg) {
+      const g = Math.max(0, Math.min(a.gc, (g0 ?? 5) / 100));
+      let pv = 0, cf = fcf; for (let i = 1; i <= a.yr; i++) { cf *= 1 + g; pv += cf / (1 + r) ** i; }
+      pv += cf * (1 + a.tg) / (r - a.tg) / (1 + r) ** a.yr; dcf = pv;
+      notes.push(`DCF: free cash flow of $${fcf.toFixed(2)} a share grows ${(g * 100).toFixed(1)}% a year for ${a.yr} years, then ${(a.tg * 100).toFixed(1)}% forever.`);
+    } else notes.push('DCF: skipped, because free cash flow is negative or missing.');
+    // Dividend discount model
+    let ddm = null; const dps = m(met, 'dividendPerShareTTM', 'dividendsPerShareTTM', 'dividendPerShareAnnual');
+    if (dps && dps > 0) {
+      const g = Math.max(0, Math.min((m(met, 'dividendGrowthRate5Y') ?? 3) / 100, r - 0.01, a.gc));
+      ddm = dps * (1 + g) / (r - g);
+      notes.push(`Dividend model: $${dps.toFixed(2)} a year of dividends growing ${(g * 100).toFixed(1)}% a year.`);
+    } else notes.push('Dividend model: skipped, because it pays no dividend.');
+    // Comparables: median peer P/E times this company's EPS
+    let comp = null; const pe = m(met, 'peTTM', 'peBasicExclExtraTTM');
+    const eps = pe && pe > 0 ? price / pe : null;
+    const others = (Array.isArray(peers) ? peers : []).filter(x => x !== s && SYM.test(x)).slice(0, 6);
+    if (eps && others.length) {
+      const pm = await Promise.all(others.map(o => api('metric', o)));
+      const pes = pm.map(x => m((x && x.metric) || {}, 'peTTM', 'peBasicExclExtraTTM')).filter(v => v && v > 0 && v < 200);
+      const med = median(pes);
+      if (med) { comp = med * eps; notes.push(`Comparables: median P/E of ${pes.length} similar companies (${others.join(', ')}) is ${med.toFixed(1)}x, times earnings of $${eps.toFixed(2)} a share.`); }
+    }
+    if (comp == null) notes.push('Comparables: skipped, because earnings are negative or peers had no P/E.');
+    const box = (v, t) => `<div><b>${v == null ? '–' : money(v)}</b><span>${t}${v == null ? '' : ` <span class="${cls(v / price * 100 - 100)}">${pct(v / price * 100 - 100, 0)}</span>`}</span></div>`;
+    const ests = [dcf, ddm, comp].filter(v => v != null);
+    const mid = median(ests);
+    el.innerHTML = head + `<div class="vals"><div class="px"><b>${money(price)}</b><span>Market price</span></div>${box(dcf, 'DCF')}${box(ddm, 'Dividend model')}${box(comp, 'Comparables')}</div>` +
+      (mid ? `<p style="margin:4px 0">The middle estimate is <b class="mono">${money(mid)}</b>, ${mid >= price ? 'above' : 'below'} the price by ${Math.abs(mid / price * 100 - 100).toFixed(0)}%. Small changes to the assumptions above can flip that.</p>` : '<p class="skel">Not enough data for an estimate.</p>') +
+      `<ul class="steps">${notes.map(n => `<li>${esc(n)}</li>`).join('')}</ul>`;
+  }));
+}
+$('assume').addEventListener('change', () => { if (current === 'value') renderValue(); });
+
+/* ---------- tabs ---------- */
+const order = ['watchlist', 'today', 'calendar', 'news', 'analysts', 'ratios', 'value'];
+const names = {watchlist: 'Watchlist', today: 'Today', calendar: 'Coming up', news: 'News', analysts: 'Analysts', ratios: 'Ratios', value: 'Value'};
+const R = {watchlist: renderWatch, today: renderToday, calendar: renderCal, news: renderNews, analysts: renderRecs, ratios: renderRatios, value: renderValue};
+const rendered = new Set(); let current = 'watchlist';
+const links = [...document.querySelectorAll('#tabs a')];
+const pick = s => { s = String(s || '').replace(/^#/, ''); return order.includes(s) ? s : null; };
+function show(scroll, want) {
+  const t = pick(want) || pick(location.hash) || 'watchlist'; current = t;
+  document.querySelectorAll('[data-tab]').forEach(s => s.classList.toggle('on', s.dataset.tab === t));
+  links.forEach(a => { if (a.hash === '#' + t) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+  const n = order[order.indexOf(t) + 1];
+  $('pager').innerHTML = n ? `<a href="#${n}">Next: ${names[n]} &rarr;</a>` : '';
+  if (!rendered.has(t)) { rendered.add(t); R[t](); }
+  if (scroll) window.scrollTo(0, 0);
+}
+document.addEventListener('click', e => {
+  const a = e.target.closest && e.target.closest('a[href^="#"]'); if (!a) return;
+  const t = pick(a.getAttribute('href')); if (!t) return;
+  e.preventDefault(); try { history.pushState(null, '', '#' + t); } catch (_) {} show(true, t);
+});
+addEventListener('popstate', () => show(true));
+document.body.classList.add('tabbed');
+
+/* ---------- globe ---------- */
+const CENTER = {US:[39.8,-98.6],CA:[56,-96],MX:[23.6,-102.5],BR:[-10,-52],AR:[-34,-64],CL:[-33,-71],UY:[-33,-56],GB:[54,-2],IE:[53.4,-8],FR:[46.6,2.4],DE:[51.1,10.4],NL:[52.1,5.3],BE:[50.6,4.7],LU:[49.8,6.1],CH:[46.8,8.2],IT:[42.8,12.5],ES:[40.4,-3.7],PT:[39.5,-8],SE:[60.1,18.6],NO:[60.5,8.5],DK:[56,10],FI:[64,26],AT:[47.5,14.5],PL:[52,19],GR:[39,22],TR:[39,35],IL:[31,35],AE:[24,54],SA:[24,45],ZA:[-29,24],IN:[21,78],CN:[35,104],HK:[22.3,114.2],TW:[23.7,121],JP:[36,138],KR:[36.5,127.8],SG:[1.35,103.8],AU:[-25,134],NZ:[-41,174],TH:[15,101],ID:[-2,118],MY:[4,102],PH:[13,122],BM:[32.3,-64.8],KY:[19.3,-81.3],JE:[49.2,-2.1],GG:[49.45,-2.6],CY:[35,33]};
+const pins = [];
+{
+const cv = $('gcv'), box = $('globe');
+const ctx = cv.getContext && cv.getContext('2d');
+const R2 = Math.PI / 180;
+const CITY = 'U47.6,-122.3 U45.5,-122.7 U37.8,-122.4 U34.1,-118.2 U32.7,-117.2 U36.2,-115.1 U33.4,-112.1 U40.8,-111.9 U39.7,-105 U35.1,-106.6 U43.6,-116.2 U45.8,-108.5 U32.8,-96.8 U29.8,-95.4 U29.4,-98.5 U30.3,-97.7 U35.5,-97.5 U39.1,-94.6 U41.3,-96 U45,-93.3 U41.9,-87.6 U42.3,-83 U38.6,-90.2 U36.2,-86.8 U33.7,-84.4 U30,-90.1 U25.8,-80.2 U28,-82.5 U28.5,-81.4 U35.2,-80.8 U38.9,-77 U40,-75.2 U40.7,-74 U42.4,-71.1 U40.4,-80 U40,-83 U39.8,-86.2 U35.1,-90 U35.8,-78.6 U41.5,-81.7 U43,-87.9 U46.9,-96.8 U38.6,-121.5 U61.2,-149.9 U21.3,-157.9 U31.8,-106.4 U32.2,-110.9 U47.7,-117.4 U30.3,-81.7 U42.9,-78.9 U44.9,-68.7 U46.8,-100.8 U43.5,-96.7 U37.7,-97.3 U34.7,-92.3 U32.3,-90.2 U37.5,-77.4 U44.5,-73.2 U47,-110 U42.9,-106.3 U39.5,-119.8 U41.6,-93.6 U44.1,-103.2 ' +
+ 'A49.3,-123.1 A51,-114.1 A53.5,-113.5 A49.9,-97.1 A43.7,-79.4 A45.5,-73.6 A44.6,-63.6 A52.1,-106.7 A46.8,-71.2 A47.6,-52.7 A19.4,-99.1 A20.7,-103.3 A25.7,-100.3 A23.1,-82.4 A14.6,-90.5 A9,-79.5 A4.7,-74.1 A10.5,-66.9 A-0.2,-78.5 A-12,-77 A-16.5,-68.1 A-33.4,-70.7 A-34.6,-58.4 A-34.9,-56.2 A-23.5,-46.6 A-22.9,-43.2 A-15.8,-47.9 A-13,-38.5 A-8,-34.9 A-3.7,-38.5 A-3.1,-60 A-1.5,-48.5 A-25.3,-57.6 A-31.4,-64.2 A6.2,-75.6 A18.5,-69.9 A18.5,-66.1 A-25.4,-49.3 A-30,-51.2 A-38.7,-62.3 A-41.5,-72.9 A-9,-63 A-19.9,-43.9 ' +
+ 'E51.5,-0.1 E53.5,-2.2 E55.9,-3.2 E53.3,-6.3 E48.9,2.4 E45.8,4.8 E43.3,5.4 E40.4,-3.7 E41.4,2.2 E38.7,-9.1 E37.4,-6 E50.8,4.4 E52.4,4.9 E50.1,8.7 E52.5,13.4 E48.1,11.6 E53.6,10 E47.4,8.5 E45.5,9.2 E41.9,12.5 E40.9,14.3 E48.2,16.4 E50.1,14.4 E52.2,21 E47.5,19 E55.7,12.6 E59.3,18.1 E59.9,10.8 E60.2,24.9 E44.4,26.1 E38,23.7 E41,29 E50.5,30.5 E55.8,37.6 E59.9,30.3 E53.9,27.6 E44.8,20.5 E42.7,23.3 E56.9,24.1 E56.8,60.6 E54.7,55.9 E51.7,39.2 E64.1,-21.9 E63.4,10.4 E47.2,-1.6 E37.5,15.1 E46.5,30.7 E50.4,36.2 ' +
+ 'M39.9,32.9 M32.1,34.8 M30,31.2 M24.7,46.7 M21.5,39.2 M25.2,55.3 M25.3,51.5 M35.7,51.4 M33.3,44.4 M33.6,-7.6 M36.8,3.1 M36.8,10.2 M6.5,3.4 M5.6,-0.2 M14.7,-17.4 M5.3,-4 M-4.3,15.3 M-8.8,13.2 M-1.3,36.8 M9,38.7 M15.6,32.5 M-6.8,39.3 M0.3,32.6 M-26.2,28 M-33.9,18.4 M-29.9,31 M-17.8,31 M-15.4,28.3 M-18.9,47.5 M12,8.5 M12.6,-8 M32.9,13.2 M23.6,58.4 M13.5,2.1 M12.1,15 M3.9,11.5 M-22.6,17.1 M-25.9,32.6 M2,45.3 M15.4,44.2 M29.4,47.9 M31.6,65.7 M18.1,-15.9 M22.9,5.5 M27,17 M-11.7,27.5 ' +
+ 'P24.9,67 P31.5,74.3 P28.6,77.2 P19.1,72.9 P13,77.6 P13.1,80.3 P22.6,88.4 P17.4,78.5 P23.8,90.4 P27.7,85.3 P6.9,79.9 P16.8,96.2 P13.8,100.5 P21,105.8 P10.8,106.7 P3.1,101.7 P1.35,103.8 P-6.2,106.8 P-7.3,112.7 P14.6,121 P22.3,114.2 P23.1,113.3 P31.2,121.5 P39.9,116.4 P30.7,104.1 P30.6,114.3 P34.3,108.9 P29.6,106.5 P45.8,126.6 P43.8,87.6 P25,121.5 P37.6,127 P35.2,129.1 P35.7,139.7 P34.7,135.5 P43.1,141.4 P33.6,130.4 P47.9,106.9 P43.2,76.9 P41.3,69.2 P55,82.9 P43.1,131.9 P-33.9,151.2 P-37.8,145 P-27.5,153 P-32,115.9 P-34.9,138.6 P-12.5,130.8 P-36.8,174.8 P-41.3,174.8 P-9.4,147.2 P-23.7,133.9 P-20.3,118.6 P-5.1,119.4 P-0.9,100.4 P7.1,125.6 P36.1,103.8 P38.9,121.6 P26.1,119.3 P52.3,104.3 P62,129.7 P-17.5,146 P-42.9,147.3';
+const pts = CITY.split(' ').filter(Boolean).map(s => { const [la, lo] = s.slice(1).split(',').map(Number); return [la, lo]; });
+let lam = 100, tilt = 22, W = 0, H = 0, dpr = 1, drag = null, t0 = performance.now(), last = t0;
+const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const v3 = (la, lo) => { la *= R2; lo *= R2; return [Math.cos(la) * Math.sin(lo), Math.sin(la), Math.cos(la) * Math.cos(lo)]; };
+const proj = p => { const l = lam * R2, f = tilt * R2; const x0 = p[0] * Math.cos(l) - p[2] * Math.sin(l), z0 = p[0] * Math.sin(l) + p[2] * Math.cos(l); const y = p[1] * Math.cos(f) - z0 * Math.sin(f), z = p[1] * Math.sin(f) + z0 * Math.cos(f); const r = Math.min(W, H) * 0.42; return [W / 2 + x0 * r, H / 2 - y * r, z]; };
+const size = () => { const r = box.getBoundingClientRect(); dpr = Math.min(2, window.devicePixelRatio || 1); W = r.width; H = r.height; cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); };
+function draw(now) {
+  if (!ctx || !W) return;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H);
+  const r = Math.min(W, H) * 0.42, cx = W / 2, cy = H / 2;
+  const g = ctx.createRadialGradient(cx - r * 0.35, cy - r * 0.4, r * 0.1, cx, cy, r); g.addColorStop(0, '#1b2330'); g.addColorStop(0.65, '#131922'); g.addColorStop(1, '#0d1118');
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(cx, cy, r, 0, 7); ctx.fill();
+  ctx.lineWidth = 1; ctx.strokeStyle = '#222a35'; ctx.stroke();
+  ctx.lineWidth = 0.6; ctx.strokeStyle = 'rgba(255,255,255,0.06)';
+  for (let la = -60; la <= 60; la += 30) { ctx.beginPath(); let on = false; for (let lo = -180; lo <= 180; lo += 4) { const q = proj(v3(la, lo)); if (q[2] > 0) { on ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]); on = true; } else on = false; } ctx.stroke(); }
+  for (let lo = -180; lo < 180; lo += 30) { ctx.beginPath(); let on = false; for (let la = -90; la <= 90; la += 4) { const q = proj(v3(la, lo)); if (q[2] > 0) { on ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]); on = true; } else on = false; } ctx.stroke(); }
+  ctx.fillStyle = '#4a5a72';
+  for (const c of pts) { const q = proj(v3(c[0], c[1])); if (q[2] <= 0) continue; ctx.globalAlpha = 0.3 + 0.6 * q[2]; ctx.beginPath(); ctx.arc(q[0], q[1], 1.9 * (0.6 + 0.4 * q[2]), 0, 7); ctx.fill(); }
+  ctx.globalAlpha = 1;
+  const ph = ((now - t0) / 2600) % 1, groups = {};
+  for (const p of pins) (groups[p.lat + ',' + p.lon] ||= {lat: p.lat, lon: p.lon, t: []}).t.push(p.t);
+  ctx.font = '500 12px "Geist Mono", ui-monospace, monospace';
+  for (const k in groups) {
+    const gp = groups[k], q = proj(v3(gp.lat, gp.lon)); if (q[2] <= 0) continue;
+    ctx.strokeStyle = `rgba(91,156,245,${1 - ph})`; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(q[0], q[1], 4 + 10 * ph, 0, 7); ctx.stroke();
+    ctx.fillStyle = '#5b9cf5'; ctx.beginPath(); ctx.arc(q[0], q[1], 4.5, 0, 7); ctx.fill();
+    if (W > 260) { const lab = gp.t.length > 3 ? gp.t.slice(0, 3).join(' ') + ` +${gp.t.length - 3}` : gp.t.join(' '); ctx.fillStyle = '#e5e8ee'; ctx.fillText(lab, q[0] + 9, q[1] - 7); }
+  }
+}
+function frame(now) { const dt = Math.min(64, now - last); last = now; if (box.offsetWidth) { if (!drag && !still) lam -= dt * 0.006; draw(now); } requestAnimationFrame(frame); }
+if (ctx) {
+  new ResizeObserver(() => { size(); draw(performance.now()); }).observe(box);
+  box.addEventListener('pointerdown', e => { drag = {x: e.clientX, y: e.clientY, l: lam, t: tilt}; box.setPointerCapture(e.pointerId); box.style.cursor = 'grabbing'; });
+  box.addEventListener('pointermove', e => { if (!drag) return; lam = drag.l - (e.clientX - drag.x) * 0.4; tilt = Math.max(-60, Math.min(60, drag.t + (e.clientY - drag.y) * 0.3)); if (still) draw(performance.now()); });
+  const up = () => { drag = null; box.style.cursor = ''; }; box.addEventListener('pointerup', up); box.addEventListener('pointercancel', up);
+  if (still) { lam = 95; size(); draw(t0); setInterval(() => draw(t0), 1500); } else requestAnimationFrame(frame);
+}
+}
+
+renderChips();
+show(false);
+</script>
+</body>
+</html>
