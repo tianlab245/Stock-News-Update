@@ -75,6 +75,30 @@ table.t{width:100%;border-collapse:collapse;font-size:14px}
 .news a:hover{color:var(--acc);text-decoration:underline}
 .news .m{display:block;font-size:12px;color:var(--mute);margin-top:2px}
 .news p{margin:4px 0 0;font-size:14px;color:var(--mute)}
+/* company news dropdowns */
+.ntools{display:flex;gap:8px;margin:0 0 12px}
+.co{background:var(--panel);border:1px solid var(--rule);border-radius:8px;margin:0 0 10px;overflow:hidden}
+.co>summary{list-style:none;display:flex;align-items:center;gap:14px;padding:12px 16px;cursor:pointer;user-select:none}
+.co>summary::-webkit-details-marker{display:none}
+.co>summary:hover{background:var(--panel2)}
+.co>summary:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
+.co[open]>summary{border-bottom:1px solid var(--rule)}
+.logo{width:40px;height:40px;flex:none;border-radius:9px;background:#fff;display:grid;place-items:center;overflow:hidden}
+.logo img{width:100%;height:100%;object-fit:contain;padding:5px;display:block}
+.logo.ini{background:var(--panel2);border:1px solid var(--rule);color:var(--ink);font:600 11px "Geist Mono",ui-monospace,monospace;letter-spacing:.02em}
+.co .who{flex:1 1 auto;min-width:0}
+.co .who b{display:block;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.co .who small{display:block;color:var(--mute);font-size:12px}
+.co .who small .mono{color:var(--ink)}
+.co .px{text-align:right;font:500 14px "Geist Mono",ui-monospace,monospace;white-space:nowrap}
+.co .px span{display:block;font-size:12px}
+.co .chev{flex:none;width:9px;height:9px;border-right:2px solid var(--mute);border-bottom:2px solid var(--mute);transform:rotate(45deg);margin:-4px 4px 0 2px;transition:transform .15s}
+.co[open] .chev{transform:rotate(-135deg);margin-top:4px}
+.co .body{padding:2px 16px 6px}
+.co .news p{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.co .body>.skel{margin:12px 0}
+@media(max-width:520px){.co>summary{gap:10px;padding:11px 12px}.logo{width:34px;height:34px;border-radius:8px}.co .body{padding:2px 12px 6px}}
+@media(prefers-reduced-motion:reduce){.co .chev{transition:none}}
 .card h3 .tk{font:500 13px "Geist Mono",ui-monospace,monospace;color:var(--mute);margin-left:6px}
 .qline{font-family:"Geist Mono",ui-monospace,monospace;font-size:14px;margin:0 0 8px}
 .ev{display:grid;grid-template-columns:7.5em 4.5em minmax(0,1fr);gap:4px 12px;padding:10px 0;border-bottom:1px solid var(--rule);align-items:baseline}
@@ -148,8 +172,9 @@ footer h3{color:var(--ink)}
 <section id="news" data-tab="news"><div class="wrap">
   <p class="kick">News</p>
   <h2>Company news, last 7 days</h2>
-  <p class="sub">The latest headlines for each stock, newest first. Each links to the original story.</p>
-  <div class="grid" id="cnews"></div>
+  <p class="sub">Tap a company to see its latest headlines, newest first. Each links to the original story.</p>
+  <div class="ntools"><button type="button" class="ghost" id="nopen">Open all</button><button type="button" class="ghost" id="nclose">Close all</button></div>
+  <div id="cnews"></div>
 </div></section>
 
 <section id="analysts" data-tab="analysts"><div class="wrap">
@@ -332,16 +357,31 @@ async function renderCal() {
 }
 
 /* ---------- news ---------- */
+const initials = s => esc(String(s).replace(/[^A-Z0-9]/g, '').slice(0, 4) || '?');
+const badge = s => `<span class="logo ini" aria-hidden="true">${initials(s)}</span>`;
+const logoHtml = (p, s) => {
+  const u = p && /^https:\/\//i.test(String(p.logo || '')) ? p.logo : '';
+  return u ? `<span class="logo"><img src="${esc(u)}" alt="" loading="lazy" referrerpolicy="no-referrer" data-ini="${initials(s)}"></span>` : badge(s);
+};
+function fixLogo(img) {
+  const bad = () => { const b = document.createElement('span'); b.className = 'logo ini'; b.setAttribute('aria-hidden', 'true'); b.textContent = img.dataset.ini; img.parentNode.replaceWith(b); };
+  if (img.complete && !img.naturalWidth) bad(); else img.addEventListener('error', bad, {once: true});
+}
 async function renderNews() {
-  $('cnews').innerHTML = tickers.map(s => `<div class="panel card" id="n-${esc(s)}"><h3>${esc(s)}</h3><p class="skel">Loading…</p></div>`).join('');
+  $('cnews').innerHTML = tickers.map((s, i) => `<details class="co" id="n-${esc(s)}"${i === 0 ? ' open' : ''}><summary>${badge(s)}<span class="who"><b>${esc(s)}</b><small>Loading…</small></span><span class="chev" aria-hidden="true"></span></summary><div class="body"><p class="skel">Loading…</p></div></details>`).join('');
   await Promise.all(tickers.map(async s => {
     const [n, q, p] = await Promise.all([api('news', s), api('quote', s), api('profile', s)]);
     const el = $('n-' + s); if (!el) return;
     const items = Array.isArray(n) ? n.filter((x, i, a) => x.headline && a.findIndex(y => y.headline === x.headline) === i).sort((a, b) => b.datetime - a.datetime).slice(0, 6) : [];
-    el.innerHTML = `<h3>${esc((p && p.name) || s)}<span class="tk">${esc(s)}</span></h3><p class="qline">${q && q.c ? money(q.c) : '–'} <span class="${cls(q && q.dp)}">${pct(q && q.dp, 2)}</span></p>` +
-      (items.length ? `<ul class="news">${items.map(newsItem).join('')}</ul>` : '<p class="skel">No company news in the last 7 days. Funds usually have none.</p>');
+    const count = items.length ? `${items.length} ${items.length === 1 ? 'story' : 'stories'} · newest ${ago(items[0].datetime)}` : 'No news this week';
+    el.querySelector('summary').innerHTML = `${logoHtml(p, s)}<span class="who"><b>${esc((p && p.name) || s)}</b><small><span class="mono">${esc(s)}</span> · ${count}</small></span>` +
+      `<span class="px">${q && q.c ? money(q.c) : '–'}<span class="${cls(q && q.dp)}">${pct(q && q.dp, 2)}</span></span><span class="chev" aria-hidden="true"></span>`;
+    el.querySelector('.body').innerHTML = items.length ? `<ul class="news">${items.map(newsItem).join('')}</ul>` : '<p class="skel">No company news in the last 7 days. Funds usually have none.</p>';
+    const img = el.querySelector('.logo img'); if (img) fixLogo(img);
   }));
 }
+$('nopen').addEventListener('click', () => document.querySelectorAll('#cnews .co').forEach(d => { d.open = true; }));
+$('nclose').addEventListener('click', () => document.querySelectorAll('#cnews .co').forEach(d => { d.open = false; }));
 
 /* ---------- analysts ---------- */
 const RC = [['strongBuy', 'Strong buy', '#22c37a'], ['buy', 'Buy', '#5fae8a'], ['hold', 'Hold', '#8b94a5'], ['sell', 'Sell', '#c9746d'], ['strongSell', 'Strong sell', '#f0605a']];
